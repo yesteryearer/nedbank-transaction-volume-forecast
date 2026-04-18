@@ -1,3 +1,4 @@
-demographics_clean.parquet
-financials_features.parquet
-transactions_features.parquet
+.DS_Store
+data/demographics_clean.parquet
+data/financials_features.parquet
+data/transactions_features.parquet
