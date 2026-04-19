@@ -24,7 +24,7 @@ python src/evaluate.py submission.csv data/PublicReference.csv
 - `src/eda/customer_demographics.ipynb` — completed demographics EDA
 - `src/eda/financial_features.ipynb` — completed financials EDA
 - `src/eda/transaction_features.ipynb` — completed transactions EDA
-- `info/` — reference docs: competition description (`INFO.md`), data dictionary (`DATA.md`), demographics EDA summary (`DEMOGRAPHICS_EDA.md`), financials EDA summary (`FINANCIALS_EDA.md`), transactions EDA summary (`TRANSACTIONS_EDA.md`), target imputation strategy (`TARGET_IMPUTATION.md`), TFT research & strategy (`RESEARCH.md`, `RESEARCH.pdf`)
+- `info/` — reference docs: competition description (`INFO.md`), data dictionary (`DATA.md`), demographics EDA summary (`DEMOGRAPHICS_EDA.md`), financials EDA summary (`FINANCIALS_EDA.md`), transactions EDA summary (`TRANSACTIONS_EDA.md`), target imputation strategy (`TARGET_IMPUTATION.md`), post-EDA research & strategy pivot (`POST_EDA_RESEARCH.md`), LightGBM playbook (`ADDITIONAL_LGBM_METHODOLOGY.md`), `LGBM_METHODOLOGY.md` (duplicate of TARGET_IMPUTATION — needs replacement), original TFT research (`RESEARCH.md`, `RESEARCH.pdf`)
 
 ## Data Architecture
 
@@ -98,6 +98,83 @@ The rolling 3-month target (`A_t = M_{t+1} + M_{t+2} + M_{t+3}`) cannot be compu
 - **Risks to monitor**: Validation windows landing on imputed positions (evaluation contamination), systematic bias in historical shares across groups
 - **Provenance**: Every imputed row must carry a `target_imputed` flag and record the method used (historical share vs. fallback)
 
+## Post-EDA Research Key Findings (from info/POST_EDA_RESEARCH.md)
+
+**Core insight: recency dominates seasonality. LightGBM is the primary model, TFT is the diversity partner.**
+
+- **Competition evidence**: TFT has never placed top 5 in M5, Favorita, or Rossmann — LightGBM dominated all three. At 35 months × 11,944 customers, Nedbank is firmly in the small-data regime where GBDT wins
+- **Nedbank's diagnostic signature** (0.044 YoY correlation, 0.317 lag-1 AR, 0.94+ cross-sectional correlation) matches Rossmann/Favorita exactly — recency-weighted global tree models are the winning pattern
+- **Panel construction**: Dense customer × month grid keyed on `(customer_id, time_idx)` where `time_idx` is global integer (Dec 2012=0, Oct 2015=34). ~418K rows × ~40 cols fits under 60 MB. Use unbalanced panel anchored to each customer's first transaction, not fully padded grid
+- **Financials padding**: Do NOT drop pre-Dec 2013 months. Add `fin_observed` (per-row) and `fin_started` (cumulative) indicators; fill pre-start with 0. Forward-fill within customer with per-variable gap limits (balances: 6mo, flows: 2mo, ratios: 3mo). Always add `*_was_missing` indicators before filling
+- **October 2015 NIR fix**: Forward-fill from September + `oct2015_anomaly_fix` flag column. Do not drop the month (breaks time_idx) or fill to NaN (risks target leakage)
+- **Feature engineering**: Lags `{1,2,3,6,12}` (skip 24 — too few usable rows). Rolling mean/std over `{3,6,12}` with `min_periods=1` + single EWMA (α=0.9). Explicit 6-month ridge-regression slope as trend feature. Log-modulus transform `sign(x)·log1p(|x|)` for all monetary features in pandas, NOT via PyTorch Forecasting built-in (which is buggy for negatives)
+- **Transaction type features**: Top-3 by volume as individual counts + `count_other` + `pct_transfers_payments` + Shannon entropy. Avoids 13 sparse columns
+- **Known-future covariates**: month-of-year categorical + Fourier sin/cos (k=1,2, period=12) + `n_public_holidays_in_month` + `has_black_friday` + `n_business_days` + `days_in_month`
+- **Preprocessing order**: Leakage-safe = statistics touching target must be fit inside per-fold loop using train-window rows only. Lag/rolling computations are safe (retrospective), but scaling, aggregation, and imputation of those features must use train-only stats
+- **Rank-Gauss** (`QuantileTransformer(output_distribution="normal")`) on monetary features, fit on train months only — standard for heavy-tailed financial data with neural nets
+- **Target encoding** for `ResidentialCityName` (550 categories): 5-fold GroupKFold on `customer_id`, `min_samples_leaf=20, smoothing=10`. 226 test-only cities map to global target mean
+- **Rolling-origin validation**: 3–4 folds at cutoffs M23/M26/M29/M32 (3-month horizons). Average RMSLE across folds; refit on all 35 months for submission
+- **Ensemble**: Blend TFT + LightGBM via harmonic mean on log-scale + Jacobusse's single-scalar empirical calibration on last fold
+- **PyTorch Forecasting bugs to avoid**: (1) `GroupNormalizer` log1p inverse uses `exp()` not `expm1()` — pass explicit transform dict; (2) length-1 series produce NaN; (3) `NegBinomialLoss` requires `center=False`; (4) unseen categoricals crash — use `NaNLabelEncoder(add_nan=True)` for 226 test-only cities; (5) constructing inference dataset directly refits normalizer (leakage) — use `from_dataset(training, full_df, predict=True)`
+- See `info/POST_EDA_RESEARCH.md` for full details on panel construction, PyTorch Forecasting pitfalls, and competition-winner evidence
+
+## LightGBM Playbook (from info/ADDITIONAL_LGBM_METHODOLOGY.md)
+
+**End-to-end LightGBM pipeline from 18M raw transactions to submission, targeting RMSLE 0.33–0.38.**
+
+### Panel & Target
+- **Formulation D**: Monthly panel, one row per `(customer_id, anchor_month)`, target = sum of txn counts in `anchor+1..+3`. ~330K training rows. Single-row formulation as ensemble partner (~5–10% blend weight)
+- Drop Dec 2012 partial month from panel. Inactive months fill with 0 (observed zero, not NaN)
+- Rolling target via look-ahead sum; **`.shift(1)` before `.rolling`** for leak-safe lags
+- Age recomputed per anchor: `(anchor_ym − BirthDate).years`, never static "age today"
+
+### Loss & Target Transform
+- **`objective='regression'` on `log1p(y)`** — mathematically equivalent to RMSLE optimization. Invert with `expm1`. `metric='rmse'` in log space = RMSLE on raw scale
+- Do NOT apply Jensen's `exp(σ²/2)` correction (converts to arithmetic mean, wrong for RMSLE)
+- Poisson is wrong (Fano factor 159.7 = massive overdispersion). **Tweedie(p=1.2) as diversity partner** with post-hoc scalar calibration k* ∈ [0.85, 0.95]
+
+### Feature Engineering (~80–100 columns after pruning from ~115)
+- **Transaction block**: `sign(x)·log1p(|x|)` transform before aggregation. Aggregates: txn_count, debit/credit counts, `log((debit+1)/(credit+1))`, slog sum/abs_sum/mean/std
+- **Type features**: Top-3 + "Other" (8 features), `manual_share` from ProcessingMethod. `reclass_applied` flag for Oct 2015
+- **Lags**: `{1,2,3,6,12}` on txn_count, debit_count, slog_sum. Rolling mean/std windows `{3,6,12}`. `yoy_uplift` included but expected to be low-importance
+- **Recency**: `days_since_last_txn`, `n_active_days_last_30/90/180` — consistently top-10 importance
+- **Pooled seasonal index**: `pop_seasonal[month] = mean(txn_count|month) / global_mean` from training data only
+- **Demographics**: LightGBM native categoricals for cardinality ≤50. IncomeCategory integer-encoded (ordered). "Not Disclosed/Unknown" kept as explicit category (non-disclosure is predictive). ResidentialCityName → province (~11 levels) + `IsMetro` + OOF target-encoded province
+- **Financials**: Product-presence flags, per-product NII/NIR (mean of dual snapshots), forward-fill with availability flag, MoM and 3-month deltas, `sign·log1p` transform. Drop `NIR_investments` (no signal)
+- **Calendar**: Integer `month_of_year` as categorical, `days_in_month`, `n_business_days`, `n_public_holidays`, `has_black_friday`, `days_to_next_SA_holiday`, `school_holiday_days`, `days_to_payday`
+
+### Validation
+- **Nov 2014–Jan 2015 calendar-aligned proxy holdout** + 3 rolling-origin folds (cutoffs T-3/T-2/T-1)
+- All lag, rolling, target-encoding, and scaler stats recomputed per fold using pre-cutoff data only
+- Purge overlapping target windows: training and validation must have disjoint `[t+1, t+3]` intervals (≥3-month gap)
+- CV-vs-LB gap ≤ 0.02 RMSLE is healthy; ≥ 0.05 indicates leakage. Run adversarial validation as leak detection
+
+### Hyperparameters
+- **Panel (~300K rows)**: `lr=0.05`, `num_leaves=127`, `min_data_in_leaf=200`, `feature_fraction=0.8`, `bagging_fraction=0.85`, `bagging_freq=1`, `lambda_l2=1.0`, `cat_smooth=10`, `max_cat_to_onehot=4`, `n_estimators=20000` + `early_stopping(100)`
+- **Single-row (~12K rows)**: `num_leaves=31`, `max_depth=6`, `min_data_in_leaf=100`, `feature_fraction=0.7`, `lambda_l1=0.1`, `cat_smooth=20`
+- Optuna HPO: 60–100 trials. Key params in order: `learning_rate`, `num_leaves`, `min_data_in_leaf`, `feature_fraction`, `lambda_l2`, `cat_smooth`
+- Use `gain` importance (not `split`); prune bottom 20–40% of features after first pass
+
+### Ensembling (3 layers)
+1. **Seed ensemble**: 5–10 seeds per objective, average in log space (geometric mean)
+2. **Objective diversity**: L2-on-log1p (~60%), Tweedie(p=1.2) (~25%), MAE-on-log1p (~15%). MAE adds most orthogonal signal (OOF corr with L2: 0.90–0.94)
+3. **Cross-family**: Add CatBoost + XGBoost, blend with SLSQP on OOF log-space RMSLE
+- **Post-processing**: clip ≥ 0, log-shift calibration `β* = mean(log1p(y_oof) − log1p(ŷ_oof))`, do not round
+
+### Score Expectations
+- Sanity-check model (lag features + log1p + L2) must beat naive 0.4826
+- Single tuned LightGBM: ~0.36–0.39. 3–5 model ensemble: ~0.33–0.36
+- Typical improvement chain: defaults → −3–6% (log1p+categorical) → −2–5% (Optuna) → −2–4% (seed ensemble) → −1–3% (diversity) → −0.5–2% (CatBoost) → −0.1–0.5% (calibration)
+
+### Anti-Pattern Checklist
+- No post-cutoff features in any training row
+- OOF target encoding only (5-fold GroupKFold, α≈20 smoothing, encode on historical txn_count not forecast target)
+- Per-anchor age and features (no static "mean_txn_all_history")
+- Missingness flags for all high-signal missingness
+- Keep dormant customers, never use StatementBalance at forecast month, treat ±R1M caps as NaN + flag
+- `ReversalTypeDescription` is processing method, not reversal indicator
+- See `info/ADDITIONAL_LGBM_METHODOLOGY.md` for full details, code recipes, and competition evidence
+
 ## Data Pitfalls
 
 - The prediction window (Nov–Jan) spans the South African holiday season — seasonality matters (Black Friday, early Dec payroll, 42–49 day gap to Jan payday)
@@ -114,13 +191,16 @@ The rolling 3-month target (`A_t = M_{t+1} + M_{t+2} + M_{t+3}`) cannot be compu
 - Year-ago seasonal features are noisy (YoY uplift correlation 0.044) — `txn_count_lag12` is a weak predictor
 - Do NOT drop dormant customers — they appear in the test set
 
-## Modeling Strategy (from info/RESEARCH.md)
+## Modeling Strategy (pivoted — see info/POST_EDA_RESEARCH.md)
 
-- **Primary approach**: Temporal Fusion Transformer (TFT) via PyTorch Forecasting, ensembled with LightGBM-Tweedie
+- **Primary approach**: LightGBM with rich engineered features — the small-data regime (35 months × 11,944 customers) and recency-dominated signal strongly favor GBDT over neural sequence models
+- **Secondary/ensemble partner**: TFT via PyTorch Forecasting for diversity and interpretability (VSN weights). Blend via harmonic mean on log-scale
 - **Problem formulation**: Formulation D (rolling 3-month aggregate as single-step target) as primary; Formulation A (monthly 3-step, then sum) as ensemble partner
-- **Target transform**: `log1p` + RMSE loss = exact RMSLE surrogate. Do NOT apply Jensen's exp(σ²/2) correction
-- **Validation**: Time-based rolling-origin CV with proxy holdout Nov 2014–Jan 2015
-- **Post-processing**: clip at 0, leave as float, multiplicative calibration constant on OOF
+- **Target transform**: `log1p` + MSE loss = exact RMSLE surrogate. For LightGBM: `objective='regression_l2'` on `log1p(target)`. Do NOT apply Jensen's exp(σ²/2) correction
+- **Validation**: Rolling-origin CV with 3–4 folds at cutoffs M23/M26/M29/M32 (3-month horizons). Refit on all 35 months for final submission
+- **Baseline to beat**: Last-3m naive RMSLE = 0.4826. Target range: 0.35–0.45 with ensemble
+- **Post-processing**: clip at 0, leave as float, multiplicative Jacobusse-style calibration scalar tuned on last CV fold
+- **Global model**: One model across all customers (cross-sectional correlation 0.94+ means pooled signal dominates). Consider segment-level models by IncomeCategory/ClientType for ensemble diversity
 
 ## Submission Format
 
