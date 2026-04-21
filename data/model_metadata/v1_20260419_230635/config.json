@@ -1,0 +1,53 @@
+{
+  "version": "v1",
+  "timestamp": "2026-04-19T23:06:35.719562",
+  "target_transform": "log1p",
+  "submission_space": "log1p",
+  "lgbm_params": {
+    "objective": "regression",
+    "metric": "rmse",
+    "boosting_type": "gbdt",
+    "num_leaves": 31,
+    "max_depth": 7,
+    "learning_rate": 0.02,
+    "n_estimators": 10000,
+    "min_child_samples": 150,
+    "subsample": 0.65,
+    "subsample_freq": 1,
+    "colsample_bytree": 0.5,
+    "reg_alpha": 0.5,
+    "reg_lambda": 5.0,
+    "min_split_gain": 0.01,
+    "path_smooth": 1.0,
+    "verbose": -1
+  },
+  "seeds": [
+    42,
+    123,
+    456,
+    789,
+    2024
+  ],
+  "calibrate": true,
+  "beta_star": 0.007322702953414488,
+  "equivalent_raw_multiplier": 1.007349579505637,
+  "n_features": 91,
+  "n_categorical": 9,
+  "n_train_rows": 29939,
+  "n_test_rows": 3584,
+  "train_window_counts": {
+    "W2": 11066,
+    "W1": 10513,
+    "W3": 8360
+  },
+  "drop_cols": [
+    "UniqueID",
+    "target",
+    "window",
+    "cutoff_ym",
+    "first_txn_date",
+    "last_txn_date",
+    "total_txn_count"
+  ],
+  "training_strategy": "Phase A (W1+W3\u2192W2 early stop), Phase B (all data, 1.1\u00d7 iters)"
+}

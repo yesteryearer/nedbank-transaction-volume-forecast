@@ -1,0 +1,59 @@
+{
+  "version": "v3",
+  "timestamp": "2026-04-19T23:22:30.537492",
+  "target_transform": "log1p",
+  "submission_space": "log1p",
+  "lgbm_params": {
+    "objective": "regression",
+    "metric": "rmse",
+    "boosting_type": "gbdt",
+    "num_leaves": 47,
+    "max_depth": 8,
+    "learning_rate": 0.02,
+    "n_estimators": 10000,
+    "min_child_samples": 80,
+    "subsample": 0.7,
+    "subsample_freq": 1,
+    "colsample_bytree": 0.6,
+    "reg_alpha": 0.3,
+    "reg_lambda": 2.0,
+    "min_split_gain": 0.005,
+    "path_smooth": 0.5,
+    "verbose": -1
+  },
+  "seeds": [
+    42,
+    123,
+    456,
+    789,
+    2024
+  ],
+  "calibrate": true,
+  "beta_star": 0.0053973110226428036,
+  "equivalent_raw_multiplier": 1.0054119027459918,
+  "n_features": 85,
+  "n_categorical": 9,
+  "n_train_rows": 29939,
+  "n_test_rows": 3584,
+  "train_window_counts": {
+    "W2": 11066,
+    "W1": 10513,
+    "W3": 8360
+  },
+  "drop_cols": [
+    "UniqueID",
+    "target",
+    "window",
+    "cutoff_ym",
+    "first_txn_date",
+    "last_txn_date",
+    "total_txn_count",
+    "debit_credit_ratio",
+    "has_prevyear",
+    "age_is_suspect",
+    "balance_ever_capped",
+    "fin_nir_investments_latest",
+    "months_since_last_active"
+  ],
+  "training_strategy": "Phase A (W1+W3\u2192W2 early stop), Phase B (all data, 1.1\u00d7 iters)"
+}
