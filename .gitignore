@@ -1,4 +1,2 @@
 .DS_Store
-data/demographics_clean.parquet
-data/financials_features.parquet
-data/transactions_features.parquet
+data/
