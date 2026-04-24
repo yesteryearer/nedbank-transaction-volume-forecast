@@ -2,27 +2,7 @@ import pandas as pd
 import numpy as np
 from pytorch_forecasting import TimeSeriesDataSet
 
-from constants import (
-    DATA_PATH,
-    TIME_IDX,
-    TARGET,
-    GROUP_IDS,
-    MAX_ENCODER_LENGTH,
-    MIN_ENCODER_LENGTH,
-    MAX_PREDICTION_LENGTH,
-    STATIC_CATEGORICALS,
-    STATIC_REALS,
-    TIME_VARYING_KNOWN_CATEGORICALS,
-    TIME_VARYING_KNOWN_REALS,
-    TIME_VARYING_UNKNOWN_CATEGORICALS,
-    TIME_VARYING_UNKNOWN_REALS,
-    ADD_RELATIVE_TIME_IDX,
-    ADD_TARGET_SCALES,
-    ADD_ENCODER_LENGTH,
-    ALLOW_MISSING_TIMESTEPS,
-    BATCH_SIZE,
-    NUM_WORKERS,
-)
+from constants import *
 
 
 def load_data(data_path=DATA_PATH):
@@ -74,11 +54,11 @@ def get_fold_data(train_df, fold_idx, reference_dataset, batch_size=BATCH_SIZE):
 
     train_loader = train_dataset.to_dataloader(
         train=True, batch_size=batch_size,
-        num_workers=NUM_WORKERS, persistent_workers=True,
+        num_workers=NUM_WORKERS, persistent_workers=(NUM_WORKERS > 0), pin_memory=PIN_MEMORY
     )
     val_loader = val_dataset.to_dataloader(
         train=False, batch_size=batch_size * 4,
-        num_workers=NUM_WORKERS, persistent_workers=True,
+        num_workers=NUM_WORKERS, persistent_workers=(NUM_WORKERS > 0), pin_memory=PIN_MEMORY
     )
 
     n_train = fold_train_df["unique_id"].nunique()

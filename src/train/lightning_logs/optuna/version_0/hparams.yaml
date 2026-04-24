@@ -1,4 +1,4 @@
-attention_head_size: 2
+attention_head_size: 3
 categorical_groups: {}
 causal_attention: true
 dataset_parameters:
@@ -84579,7 +84579,7 @@ dataset_parameters:
   predict_mode: false
   randomize_length: null
   scalers:
-    encoder_length: !!python/object:sklearn.preprocessing._data.StandardScaler
+    age: !!python/object:sklearn.preprocessing._data.StandardScaler
       _sklearn_version: 1.8.0
       copy: true
       feature_names_in_: !!python/object/apply:numpy._core.multiarray._reconstruct
@@ -84608,7 +84608,7 @@ dataset_parameters:
           - -1
           - 63
         - false
-        - - encoder_length
+        - - age
       mean_: !!python/object/apply:numpy._core.multiarray._reconstruct
         args:
         - *id001
@@ -84634,6 +84634,75 @@ dataset_parameters:
           - -1
           - -1
           - 0
+        - false
+        - !!binary |
+          ZBrmENGuSkA=
+      n_features_in_: 1
+      n_samples_seen_: !!python/object/apply:numpy._core.multiarray.scalar
+      - *id002
+      - !!binary |
+        AAAAACgKF0E=
+      scale_: !!python/object/apply:numpy._core.multiarray._reconstruct
+        args:
+        - *id001
+        - !!python/tuple
+          - 0
+        - !!binary |
+          Yg==
+        state: !!python/tuple
+        - 1
+        - !!python/tuple
+          - 1
+        - *id002
+        - false
+        - !!binary |
+          C8ew73dAMEA=
+      var_: !!python/object/apply:numpy._core.multiarray._reconstruct
+        args:
+        - *id001
+        - !!python/tuple
+          - 0
+        - !!binary |
+          Yg==
+        state: !!python/tuple
+        - 1
+        - !!python/tuple
+          - 1
+        - *id002
+        - false
+        - !!binary |
+          ux9iovOBcEA=
+      with_mean: true
+      with_std: true
+    encoder_length: !!python/object:sklearn.preprocessing._data.StandardScaler
+      _sklearn_version: 1.8.0
+      copy: true
+      feature_names_in_: !!python/object/apply:numpy._core.multiarray._reconstruct
+        args:
+        - *id001
+        - !!python/tuple
+          - 0
+        - !!binary |
+          Yg==
+        state: !!python/tuple
+        - 1
+        - !!python/tuple
+          - 1
+        - *id003
+        - false
+        - - encoder_length
+      mean_: !!python/object/apply:numpy._core.multiarray._reconstruct
+        args:
+        - *id001
+        - !!python/tuple
+          - 0
+        - !!binary |
+          Yg==
+        state: !!python/tuple
+        - 1
+        - !!python/tuple
+          - 1
+        - *id002
         - false
         - !!binary |
           AAAAAAAAAAA=
@@ -85190,13 +85259,14 @@ dataset_parameters:
   - time_idx
   - month_sin
   - month_cos
+  - age
   time_varying_unknown_categoricals: []
   time_varying_unknown_reals:
   - txn_count_log
   - eom_balance
   variable_groups: null
   weight: null
-dropout: 0.3535965000116212
+dropout: 0.35230808169742917
 embedding_labels:
   customer_banking_type: *id004
   gender: *id005
@@ -85220,9 +85290,9 @@ embedding_sizes:
   marital_status: !!python/tuple
   - 4
   - 3
-hidden_continuous_size: 20
+hidden_continuous_size: 11
 hidden_continuous_sizes: {}
-hidden_size: 20
+hidden_size: 57
 learning_rate: 0.001
 log_gradient_flow: false
 log_interval: -1
@@ -85254,11 +85324,13 @@ time_varying_reals_decoder:
 - time_idx
 - month_sin
 - month_cos
+- age
 - relative_time_idx
 time_varying_reals_encoder:
 - time_idx
 - month_sin
 - month_cos
+- age
 - relative_time_idx
 - txn_count_log
 - eom_balance
@@ -85275,6 +85347,7 @@ x_reals:
 - time_idx
 - month_sin
 - month_cos
+- age
 - relative_time_idx
 - txn_count_log
 - eom_balance
