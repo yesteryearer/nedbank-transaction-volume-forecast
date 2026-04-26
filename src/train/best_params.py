@@ -1,0 +1,55 @@
+FOLD = 0
+
+# ─── Hyperparameters (Optuna Study v0.02, Trial 10) ────────────────────────
+HIDDEN_SIZE = 19
+ATTENTION_HEAD_SIZE = 1
+LEARNING_RATE = 0.002196
+DROPOUT = 0.120289
+HIDDEN_CONTINUOUS_SIZE = 8
+GRADIENT_CLIP_VAL = 0.058962
+
+BATCH_SIZE = 128
+MAX_EPOCHS = 50
+EARLY_STOPPING_PATIENCE = 10
+REDUCE_ON_PLATEAU_PATIENCE = 5
+REDUCE_ON_PLATEAU_REDUCTION = 2.0
+REDUCE_ON_PLATEAU_MIN_LR = 1e-5
+VAL_CHECK_INTERVAL = 1.0
+
+OPTIMIZER = "adam"
+WEIGHT_DECAY = 0.0
+LSTM_LAYERS = 1
+SHARE_SINGLE_VARIABLE_NETWORKS = False
+
+BASE_SEED = 42  # actual seed = BASE_SEED + FOLD
+
+MODEL_DIR = "models"
+MLFLOW_TRACKING_URI = "file:./mlruns"
+
+TIME_IDX = "time_idx"
+TARGET = "next_3m_txn_count_log"
+GROUP_IDS = ["unique_id"]
+
+MAX_ENCODER_LENGTH = 35
+MIN_ENCODER_LENGTH = 1
+MAX_PREDICTION_LENGTH = 1
+
+STATIC_CATEGORICALS = [
+    "gender",
+    "marital_status",
+    "customer_banking_type",
+    "industry_category",
+]
+
+STATIC_REALS = ["n_accounts"]
+
+TIME_VARYING_KNOWN_CATEGORICALS = []
+TIME_VARYING_KNOWN_REALS = ["time_idx", "month_sin", "month_cos", "age"]
+
+TIME_VARYING_UNKNOWN_CATEGORICALS = []
+TIME_VARYING_UNKNOWN_REALS = ["txn_count_log", "eom_balance"]
+
+ADD_RELATIVE_TIME_IDX = True
+ADD_TARGET_SCALES = False
+ADD_ENCODER_LENGTH = True
+ALLOW_MISSING_TIMESTEPS = False
