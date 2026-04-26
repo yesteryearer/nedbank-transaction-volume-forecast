@@ -150,9 +150,7 @@ def optimize_hyperparameters(
     optuna_verbose = logging_level[verbose]
     optuna.logging.set_verbosity(optuna_verbose)
 
-    loss = kwargs.get(
-        "loss", QuantileLoss()
-    )
+    loss = kwargs.get("loss", QuantileLoss())
 
     def objective(trial: optuna.Trial) -> float:
         checkpoint_callback = ModelCheckpoint(
@@ -223,9 +221,7 @@ def optimize_hyperparameters(
             )
 
             loss_finite = np.isfinite(res.results["loss"])
-            if (
-                loss_finite.sum() > 3
-            ):
+            if loss_finite.sum() > 3:
                 lr_smoothed, loss_smoothed = sm.nonparametric.lowess(
                     np.asarray(res.results["loss"])[loss_finite],
                     np.asarray(res.results["lr"])[loss_finite],

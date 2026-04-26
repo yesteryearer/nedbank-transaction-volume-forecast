@@ -9,7 +9,7 @@ HIDDEN_CONTINUOUS_SIZE = 8
 GRADIENT_CLIP_VAL = 0.058962
 
 BATCH_SIZE = 128
-MAX_EPOCHS = 50
+MAX_EPOCHS = 3
 EARLY_STOPPING_PATIENCE = 10
 REDUCE_ON_PLATEAU_PATIENCE = 5
 REDUCE_ON_PLATEAU_REDUCTION = 2.0
@@ -39,6 +39,7 @@ STATIC_CATEGORICALS = [
     "marital_status",
     "customer_banking_type",
     "industry_category",
+    "income_category",
 ]
 
 STATIC_REALS = ["n_accounts"]

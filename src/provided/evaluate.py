@@ -38,7 +38,7 @@ def main():
     ref = pd.read_csv(reference_path)
 
     # Validate columns
-    required_cols = {'UniqueID', 'next_3m_txn_count'}
+    required_cols = {"UniqueID", "next_3m_txn_count"}
     if not required_cols.issubset(sub.columns):
         print(f"ERROR: Submission must have columns: {required_cols}")
         print(f"Found: {set(sub.columns)}")
@@ -49,29 +49,31 @@ def main():
         sys.exit(1)
 
     # Merge on UniqueID
-    merged = ref.merge(sub, on='UniqueID', suffixes=('_true', '_pred'))
+    merged = ref.merge(sub, on="UniqueID", suffixes=("_true", "_pred"))
 
     if len(merged) != len(ref):
-        missing = set(ref['UniqueID']) - set(sub['UniqueID'])
+        missing = set(ref["UniqueID"]) - set(sub["UniqueID"])
         print(f"ERROR: {len(missing)} UniqueIDs in reference not found in submission.")
         print(f"Expected {len(ref)} rows, matched {len(merged)}.")
         sys.exit(1)
 
     # Check for negative predictions
-    if merged['next_3m_txn_count_pred'].min() < 0:
-        print("ERROR: Predictions must be non-negative (RMSLE is undefined for negative values).")
+    if merged["next_3m_txn_count_pred"].min() < 0:
+        print(
+            "ERROR: Predictions must be non-negative (RMSLE is undefined for negative values)."
+        )
         sys.exit(1)
 
     # Check for NaN predictions
-    if merged['next_3m_txn_count_pred'].isna().any():
-        n_nan = merged['next_3m_txn_count_pred'].isna().sum()
+    if merged["next_3m_txn_count_pred"].isna().any():
+        n_nan = merged["next_3m_txn_count_pred"].isna().sum()
         print(f"ERROR: {n_nan} NaN values in predictions.")
         sys.exit(1)
 
-    score = rmsle(merged['next_3m_txn_count_true'], merged['next_3m_txn_count_pred'])
+    score = rmsle(merged["next_3m_txn_count_true"], merged["next_3m_txn_count_pred"])
     print(f"RMSLE: {score:.6f}")
     print(f"Rows scored: {len(merged)}")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
